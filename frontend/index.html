@@ -470,12 +470,16 @@
                 </td>
                 <td>{{ item.purchase_date ? item.purchase_date.slice(0,10) : '-' }}</td>
                 <td>{{ item.supplier_name || '-' }}</td>
-                <td style="text-align:center">
+                <td style="text-align:center;white-space:nowrap">
                   <button class="btn btn-primary btn-sm" @click="viewProductComparison(item.id)" title="查看比价">
                     <i class="fas fa-balance-scale"></i> 比价
                   </button>
+                  <button class="btn btn-warning btn-sm" @click="openEditShelfModal(item)" title="修改" style="margin-left:4px">
+                    <i class="fas fa-edit"></i> 修改
+                  </button>
                 </td>
               </tr>
+
               <tr v-if="filteredShelf.length === 0">
                 <td colspan="8" class="empty-state">
                   <i class="fas fa-box-open"></i><br>没有货品数据
@@ -817,8 +821,48 @@
     </div>
   </div>
 
+  <!-- ===== 模态框: 修改进货信息 ===== -->
+  <div class="modal-overlay" v-if="showEditShelfModal" @click.self="showEditShelfModal = false">
+    <div class="modal">
+      <h3><i class="fas fa-edit" style="color:#fbbc04"></i> 修改进货信息</h3>
+      <div style="font-size:14px;margin-bottom:16px;padding:10px 12px;background:#f5f7fa;border-radius:6px;">
+        <strong>{{ editShelfForm.product_name }}</strong>
+      </div>
+      <div class="form-group">
+        <label>进货价（元）</label>
+        <input v-model.number="editShelfForm.purchase_price" type="number" step="0.01" placeholder="请输入进货价">
+      </div>
+      <div class="form-group">
+        <label>数量</label>
+        <input v-model.number="editShelfForm.quantity" type="number" step="1" placeholder="请输入数量">
+      </div>
+      <div class="form-group">
+        <label>供应商</label>
+        <select v-model="editShelfForm.supplier_id">
+          <option value="">不指定</option>
+          <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>进货日期</label>
+        <input v-model="editShelfForm.purchase_date" type="date">
+      </div>
+      <div class="form-group">
+        <label>备注</label>
+        <input v-model="editShelfForm.note" placeholder="备注信息">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" @click="showEditShelfModal = false">取消</button>
+        <button class="btn btn-warning" @click="submitEditShelf">
+          <i class="fas fa-save"></i> 保存修改
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== 更新按钮 ===== -->
   <button class="update-btn" :class="updateBtnClass" :disabled="updateStatus === 'checking'" @click="handleUpdateClick">
+
     <i class="fas" :class="updateIcon"></i>
     <span>{{ updateText }}</span>
   </button>
@@ -896,7 +940,12 @@ new Vue({
     importLoading: false,
     importResult: null,
 
+    // 货架编辑
+    showEditShelfModal: false,
+    editShelfForm: { id: null, purchase_price: 0, quantity: 1, supplier_id: '', purchase_date: '', note: '' },
+
     // 更新相关
+
     updateStatus: 'checking', // checking | up-to-date | available | updating
     updateInfo: { localVersion: '', remoteVersion: '', remoteMessage: '' },
     showUpdateModal: false,
@@ -1118,8 +1167,49 @@ new Vue({
       } catch (e) { this.showToast('删除失败', 'error'); }
     },
 
+    // 货架编辑
+    openEditShelfModal(item) {
+      // 从 shelf 中查找对应的进货记录 ID
+      // shelf 的每一行就是该货品最新的进货记录
+      this.editShelfForm = {
+        id: item.id,
+        product_name: item.name,
+        purchase_price: item.purchase_price || 0,
+        quantity: item.quantity || 1,
+        supplier_id: item.supplier_id || '',
+        purchase_date: item.purchase_date ? item.purchase_date.slice(0,10) : '',
+        note: ''
+      };
+      this.showEditShelfModal = true;
+    },
+    async submitEditShelf() {
+      // 由于 shelf 页面直接修改最新进货记录需要知道 purchase_record 的 id
+      // 所以我们需要先获取所有进货记录来找到对应 id
+      try {
+        const records = await API.get('/purchases');
+        const match = records.find(r => r.product_id === this.editShelfForm.id);
+        if (!match) {
+          this.showToast('未找到对应的进货记录，无法修改', 'error');
+          return;
+        }
+        await API.put(`/purchases/${match.id}`, {
+          purchase_price: this.editShelfForm.purchase_price,
+          quantity: this.editShelfForm.quantity,
+          supplier_id: this.editShelfForm.supplier_id || null,
+          purchase_date: this.editShelfForm.purchase_date,
+          note: this.editShelfForm.note
+        });
+        this.showToast('修改成功');
+        this.showEditShelfModal = false;
+        this.loadAll();
+      } catch (e) {
+        this.showToast('修改失败: ' + (e.response?.data?.error || e.message), 'error');
+      }
+    },
+
     // 更新相关
     async checkUpdate() {
+
       try {
         const res = await API.get('/update/check');
         if (res.success) {

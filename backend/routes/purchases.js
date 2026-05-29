@@ -68,10 +68,46 @@ router.post('/', (req, res) => {
   res.json(record);
 });
 
+// 修改进货记录
+router.put('/:id', (req, res) => {
+  const { purchase_price, quantity, supplier_id, purchase_date, note } = req.body;
+  const id = req.params.id;
+
+  const existing = queryOne('SELECT * FROM purchase_records WHERE id = ?', [id]);
+  if (!existing) {
+    return res.status(404).json({ error: '记录不存在' });
+  }
+
+  run(`UPDATE purchase_records SET 
+    purchase_price = ?,
+    quantity = ?,
+    supplier_id = ?,
+    purchase_date = ?,
+    note = ?
+    WHERE id = ?`, [
+    purchase_price !== undefined ? purchase_price : existing.purchase_price,
+    quantity !== undefined ? quantity : existing.quantity,
+    supplier_id !== undefined ? (supplier_id || null) : existing.supplier_id,
+    purchase_date || existing.purchase_date,
+    note !== undefined ? note : existing.note,
+    id
+  ]);
+
+  const record = queryOne(`
+    SELECT pr.*, p.name as product_name, s.name as supplier_name
+    FROM purchase_records pr
+    JOIN products p ON pr.product_id = p.id
+    LEFT JOIN suppliers s ON pr.supplier_id = s.id
+    WHERE pr.id = ?
+  `, [id]);
+  res.json(record);
+});
+
 // 删除进货记录
 router.delete('/:id', (req, res) => {
   run('DELETE FROM purchase_records WHERE id = ?', [req.params.id]);
   res.json({ success: true });
 });
+
 
 module.exports = router;
