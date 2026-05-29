@@ -12,6 +12,7 @@ app.use(express.json());
 // 先初始化数据库，再启动服务器
 initDatabase().then(() => {
   // API路由
+  app.use('/api/update', require('./routes/update'));
   app.use('/api/import', require('./routes/import'));
   app.use('/api/products', require('./routes/products'));
   app.use('/api/suppliers', require('./routes/suppliers'));

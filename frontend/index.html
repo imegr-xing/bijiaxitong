@@ -238,7 +238,57 @@
       0% { background: #e8f0fe; }
       100% { background: transparent; }
     }
+
+    /* 更新按钮 */
+    .update-btn {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 999;
+      padding: 12px 16px;
+      border-radius: 50px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      cursor: pointer;
+      border: none;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.3s;
+    }
+    .update-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.2); }
+    .update-btn.available {
+      background: #ea4335;
+      color: white;
+      animation: pulse 2s infinite;
+    }
+    .update-btn.up-to-date {
+      background: #34a853;
+      color: white;
+    }
+    .update-btn.checking {
+      background: #1a73e8;
+      color: white;
+    }
+    .update-btn:disabled { opacity: 0.7; cursor: wait; }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 4px 12px rgba(234,67,53,0.3); }
+      50% { box-shadow: 0 4px 24px rgba(234,67,53,0.6); }
+    }
+    .update-modal-backdrop {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5); z-index: 9999;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .update-modal {
+      background: white; border-radius: 12px; padding: 28px;
+      width: 420px; max-width: 90%; box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    }
+    .update-modal h3 { margin-bottom: 16px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    .update-modal .info { color: #666; font-size: 13px; line-height: 1.8; margin-bottom: 16px; }
+    .update-modal .info span { font-weight: 600; color: #333; }
   </style>
+
 </head>
 <body>
 <div id="app">
@@ -766,7 +816,40 @@
       </div>
     </div>
   </div>
+
+  <!-- ===== 更新按钮 ===== -->
+  <button class="update-btn" :class="updateBtnClass" :disabled="updateStatus === 'checking'" @click="handleUpdateClick">
+    <i class="fas" :class="updateIcon"></i>
+    <span>{{ updateText }}</span>
+  </button>
+
+  <!-- ===== 更新确认弹窗 ===== -->
+  <div class="modal-overlay" v-if="showUpdateModal" @click.self="showUpdateModal = false">
+    <div class="update-modal">
+      <h3>
+        <i class="fas fa-sync-alt" style="color:#1a73e8"></i>
+        发现新版本！
+      </h3>
+      <div class="info">
+        <div>当前版本：<span>{{ updateInfo.localVersion }}</span></div>
+        <div>最新版本：<span>{{ updateInfo.remoteVersion }}</span></div>
+        <div style="margin-top:8px;color:#333">{{ updateInfo.remoteMessage }}</div>
+      </div>
+      <div style="color:#888;font-size:13px;margin-bottom:16px;padding:10px;background:#fff8e1;border-radius:6px;">
+        <i class="fas fa-exclamation-triangle" style="color:#fbbc04"></i>
+        更新后服务器会自动重启，请稍等1分钟
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" @click="showUpdateModal = false">稍后更新</button>
+        <button class="btn btn-danger" @click="doUpdate" :disabled="updateStatus === 'updating'">
+          <i class="fas fa-sync-alt" :class="{'fa-spin': updateStatus === 'updating'}"></i>
+          {{ updateStatus === 'updating' ? '更新中...' : '立即更新' }}
+        </button>
+      </div>
+    </div>
+  </div>
 </div>
+
 
 <script>
 const API = {
@@ -812,10 +895,28 @@ new Vue({
 
     importLoading: false,
     importResult: null,
+
+    // 更新相关
+    updateStatus: 'checking', // checking | up-to-date | available | updating
+    updateInfo: { localVersion: '', remoteVersion: '', remoteMessage: '' },
+    showUpdateModal: false,
   },
 
   computed: {
+    updateBtnClass() {
+      const map = { checking: 'checking', 'up-to-date': 'up-to-date', available: 'available', updating: 'checking' };
+      return map[this.updateStatus] || 'checking';
+    },
+    updateText() {
+      const map = { checking: '检查更新...', 'up-to-date': '已是最新', available: '有新版本！', updating: '更新中...' };
+      return map[this.updateStatus] || '检查更新';
+    },
+    updateIcon() {
+      const map = { checking: 'fa-sync-alt fa-spin', 'up-to-date': 'fa-check-circle', available: 'fa-exclamation-circle', updating: 'fa-sync-alt fa-spin' };
+      return map[this.updateStatus] || 'fa-sync-alt';
+    },
     categories() {
+
       const set = new Set(this.products.map(p => p.category));
       return [...set].sort();
     },
@@ -1016,12 +1117,50 @@ new Vue({
         this.loadAll();
       } catch (e) { this.showToast('删除失败', 'error'); }
     },
+
+    // 更新相关
+    async checkUpdate() {
+      try {
+        const res = await API.get('/update/check');
+        if (res.success) {
+          this.updateInfo = { localVersion: res.localVersion, remoteVersion: res.remoteVersion, remoteMessage: res.remoteMessage };
+          this.updateStatus = res.needUpdate ? 'available' : 'up-to-date';
+        } else {
+          this.updateStatus = 'up-to-date';
+        }
+      } catch (e) {
+        this.updateStatus = 'up-to-date';
+      }
+    },
+    handleUpdateClick() {
+      if (this.updateStatus === 'available') {
+        this.showUpdateModal = true;
+      } else if (this.updateStatus === 'up-to-date') {
+        this.showToast('已是最新版本');
+      }
+    },
+    async doUpdate() {
+      this.updateStatus = 'updating';
+      try {
+        const res = await API.post('/update/do');
+        this.showToast('更新成功，服务器即将重启...');
+        this.showUpdateModal = false;
+        // 3秒后刷新页面
+        setTimeout(() => { location.reload(); }, 3000);
+      } catch (e) {
+        this.showToast('更新失败: ' + (e.response?.data?.message || e.message), 'error');
+        this.updateStatus = 'available';
+      }
+    },
+
   },
 
   mounted() {
     this.loadAll();
+    this.checkUpdate();
     setInterval(() => { this.now = new Date(); }, 60000);
   }
+
 });
 </script>
 </body>
