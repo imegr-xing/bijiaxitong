@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>副食店比价与进货管理系统</title>
+  <script src="https://cdn.jsdelivr.net/npm/vue@2.7.14/dist/vue.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.2/dist/axios.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, "Microsoft YaHei", sans-serif; background: #f0f2f5; color: #333; }
+    
+    .app-header {
+      background: linear-gradient(135deg, #1a73e8, #1557b0);
+      color: white;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .app-header h1 { font-size: 20px; display: flex; align-items: center; gap: 10px; }
+    .app-header h1 i { font-size: 24px; }
+    .app-header .subtitle { font-size: 12px; opacity: 0.8; margin-top: 2px; }
+    
+    .nav-tabs {
+      display: flex;
+      gap: 4px;
+      background: white;
+      padding: 12px 24px 0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .nav-tab {
+      padding: 10px 24px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      font-size: 15px;
+      color: #666;
+      border-bottom: 3px solid transparent;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-tab:hover { color: #1a73e8; background: #f5f7fa; }
+    .nav-tab.active { color: #1a73e8; border-bottom-color: #1a73e8; font-weight: 600; }
+    .nav-tab .badge {
+      background: #e8f0fe;
+      color: #1a73e8;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+    }
+    .nav-tab.active .badge { background: #1a73e8; color: white; }
+    
+    .content { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+    
+    .card {
+      background: white;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      margin-bottom: 16px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .card-header h2 { font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    
+    .btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-primary { background: #1a73e8; color: white; }
+    .btn-primary:hover { background: #1557b0; }
+    .btn-success { background: #34a853; color: white; }
+    .btn-success:hover { background: #2d8f47; }
+    .btn-danger { background: #ea4335; color: white; }
+    .btn-danger:hover { background: #c5221f; }
+    .btn-warning { background: #fbbc04; color: #333; }
+    .btn-warning:hover { background: #e5a800; }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+    .btn-outline { background: transparent; border: 1px solid #ddd; color: #666; }
+    .btn-outline:hover { border-color: #1a73e8; color: #1a73e8; }
+    
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: #f8f9fa; font-weight: 600; color: #555; white-space: nowrap; }
+    tr:hover { background: #f5f7fa; }
+    
+    .price-cell { text-align: center; font-weight: 500; }
+    .price-best { color: #34a853; font-weight: 700; position: relative; }
+    .price-best::after { content: "👍"; font-size: 10px; margin-left: 2px; }
+    .price-high { color: #ea4335; }
+    
+    .search-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .search-bar input, .search-bar select {
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .search-bar input { flex: 1; min-width: 200px; }
+    
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+    }
+    .modal {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      width: 500px;
+      max-width: 90%;
+      max-height: 80vh;
+      overflow-y: auto;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    }
+    .modal h3 { margin-bottom: 16px; font-size: 18px; }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; margin-bottom: 4px; font-size: 13px; color: #666; font-weight: 500; }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .form-group input:focus, .form-group select:focus {
+      outline: none;
+      border-color: #1a73e8;
+      box-shadow: 0 0 0 2px rgba(26,115,232,0.15);
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: white;
+      border-radius: 8px;
+      padding: 16px;
+      text-align: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .stat-card .num { font-size: 24px; font-weight: 700; color: #1a73e8; }
+    .stat-card .label { font-size: 12px; color: #888; margin-top: 4px; }
+    
+    .clickable { cursor: pointer; }
+    .clickable:hover { background: #e8f0fe !important; }
+    .product-link {
+      color: #1a73e8;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .product-link:hover { text-decoration: underline; }
+    
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #999;
+    }
+    .empty-state i { font-size: 48px; margin-bottom: 12px; }
+    
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      background: #e8f0fe;
+      color: #1a73e8;
+    }
+    .tag-green { background: #e6f4ea; color: #34a853; }
+    .tag-red { background: #fce8e6; color: #ea4335; }
+    
+    @media (max-width: 768px) {
+      .content { padding: 12px; }
+      .nav-tabs { padding: 8px 12px 0; }
+      .nav-tab { padding: 8px 12px; font-size: 13px; }
+    }
+
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: #34a853;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      z-index: 9999;
+      animation: slideIn 0.3s ease;
+    }
+    .toast.error { background: #ea4335; }
+    @keyframes slideIn {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    .highlight-row {
+      animation: highlightFade 2s ease;
+    }
+    @keyframes highlightFade {
+      0% { background: #e8f0fe; }
+      100% { background: transparent; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <!-- 顶部导航 -->
+  <header class="app-header">
+    <div>
+      <h1><i class="fas fa-store"></i> 副食店管理系统</h1>
+      <div class="subtitle">比价 · 进货 · 库存一体化管理</div>
+    </div>
+    <div style="font-size:13px;opacity:0.9">
+      <i class="far fa-calendar-alt"></i> {{ now | dateFormat }}
+    </div>
+  </header>
+
+  <!-- Tab导航 -->
+  <div class="nav-tabs">
+    <button class="nav-tab" :class="{ active: tab === 'comparison' }" @click="switchTab('comparison')">
+      <i class="fas fa-balance-scale"></i> 比价系统
+      <span class="badge">{{ comparisonData.length }}</span>
+    </button>
+    <button class="nav-tab" :class="{ active: tab === 'shelf' }" @click="switchTab('shelf')">
+      <i class="fas fa-shopping-basket"></i> 货架进货价
+      <span class="badge">{{ shelfData.length }}</span>
+    </button>
+    <button class="nav-tab" :class="{ active: tab === 'products' }" @click="switchTab('products')">
+      <i class="fas fa-box"></i> 货品管理
+    </button>
+    <button class="nav-tab" :class="{ active: tab === 'suppliers' }" @click="switchTab('suppliers')">
+      <i class="fas fa-truck"></i> 供应商管理
+    </button>
+    <button class="nav-tab" :class="{ active: tab === 'import' }" @click="switchTab('import')">
+      <i class="fas fa-file-import"></i> 数据导入
+    </button>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" v-if="toast.show" :class="{ error: toast.type === 'error' }">
+    {{ toast.message }}
+  </div>
+
+  <!-- 内容区域 -->
+  <div class="content">
+    
+    <!-- ===== 比价系统 ===== -->
+    <div v-show="tab === 'comparison'">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="num">{{ comparisonData.length }}</div>
+          <div class="label">总货品种类</div>
+        </div>
+        <div class="stat-card">
+          <div class="num">{{ suppliers.length }}</div>
+          <div class="label">可比价供应商</div>
+        </div>
+        <div class="stat-card">
+          <div class="num">{{ bestPriceCount }}</div>
+          <div class="label">有最优价货品</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2><i class="fas fa-table"></i> 各店比价总表</h2>
+          <button class="btn btn-primary" @click="openAddPriceModal">
+            <i class="fas fa-plus"></i> 添加报价
+          </button>
+        </div>
+        <div class="search-bar">
+          <input v-model="comparisonSearch" placeholder="🔍 搜索货品名称..." @input="searchComparison">
+          <select v-model="comparisonCategory" @change="searchComparison">
+            <option value="">全部分类</option>
+            <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>货品名称</th>
+                <th>规格</th>
+                <th v-for="s in suppliers" :key="s.id" style="text-align:center">
+                  <i class="fas fa-truck"></i> {{ s.name }}
+                </th>
+                <th style="text-align:center;color:#34a853">最优价</th>
+                <th style="text-align:center">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in filteredComparison" :key="item.product.id" class="clickable" @click="viewProductComparison(item.product.id)">
+                <td>
+                  <span class="product-link" @click.stop="viewProductComparison(item.product.id)">
+                    <strong>{{ item.product.name }}</strong>
+                  </span>
+                </td>
+                <td style="color:#888;font-size:13px">{{ item.product.spec }}</td>
+                <td v-for="s in suppliers" :key="s.id" class="price-cell"
+                    :class="{ 'price-best': item.prices[s.id] && item.prices[s.id] === item.bestPrice, 'price-high': item.prices[s.id] && item.prices[s.id] > item.bestPrice }">
+                  <template v-if="item.prices[s.id] !== undefined">¥{{ item.prices[s.id].toFixed(1) }}</template>
+                  <span v-else style="color:#ccc">-</span>
+                </td>
+                <td style="text-align:center;font-weight:700;color:#34a853">
+                  <template v-if="item.bestPrice">¥{{ item.bestPrice.toFixed(1) }}</template>
+                  <span v-else style="color:#ccc">-</span>
+                </td>
+                <td style="text-align:center">
+                  <button class="btn btn-success btn-sm" @click.stop="quickPurchase(item.product)">
+                    <i class="fas fa-cart-plus"></i> 进货
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="filteredComparison.length === 0">
+                <td :colspan="suppliers.length + 4" class="empty-state">
+                  <i class="fas fa-search"></i><br>没有找到匹配的货品
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 货架进货价 ===== -->
+    <div v-show="tab === 'shelf'">
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="num">{{ shelfData.length }}</div>
+          <div class="label">在架货品</div>
+        </div>
+        <div class="stat-card">
+          <div class="num">{{ totalStock }}</div>
+          <div class="label">总库存量</div>
+        </div>
+        <div class="stat-card">
+          <div class="num">¥{{ avgPrice }}</div>
+          <div class="label">平均进货价</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2><i class="fas fa-shopping-basket"></i> 货架进货价</h2>
+          <button class="btn btn-success" @click="openAddPurchaseModal">
+            <i class="fas fa-plus"></i> 新增进货
+          </button>
+        </div>
+        <div class="search-bar">
+          <input v-model="shelfSearch" placeholder="🔍 搜索货品..." @input="searchShelf">
+          <select v-model="shelfCategory" @change="searchShelf">
+            <option value="">全部分类</option>
+            <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>货品名称</th><th>规格</th><th>单位</th>
+                <th style="text-align:center">最新进货价</th>
+                <th style="text-align:center">库存量</th>
+                <th>进货日期</th><th>供应商</th>
+                <th style="text-align:center">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in filteredShelf" :key="item.id" :class="{ 'highlight-row': scrollToId === item.id }">
+                <td>
+                  <span class="product-link" @click="scrollToId = null; viewProductComparison(item.id)">
+                    <strong>{{ item.name }}</strong>
+                  </span>
+                </td>
+                <td style="color:#888;font-size:13px">{{ item.spec }}</td>
+                <td>{{ item.unit }}</td>
+                <td style="text-align:center;font-weight:600;font-size:16px;color:#34a853">
+                  <template v-if="item.purchase_price">¥{{ item.purchase_price.toFixed(2) }}</template>
+                  <span v-else style="color:#ccc">暂无</span>
+                </td>
+                <td style="text-align:center">
+                  <span :class="{ 'tag': true, 'tag-green': item.stock > 50, 'tag-red': item.stock < 10 }">{{ item.stock }}</span>
+                </td>
+                <td>{{ item.purchase_date ? item.purchase_date.slice(0,10) : '-' }}</td>
+                <td>{{ item.supplier_name || '-' }}</td>
+                <td style="text-align:center">
+                  <button class="btn btn-primary btn-sm" @click="viewProductComparison(item.id)" title="查看比价">
+                    <i class="fas fa-balance-scale"></i> 比价
+                  </button>
+                </td>
+              </tr>
+              <tr v-if="filteredShelf.length === 0">
+                <td colspan="8" class="empty-state">
+                  <i class="fas fa-box-open"></i><br>没有货品数据
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 货品管理 ===== -->
+    <div v-show="tab === 'products'">
+      <div class="card">
+        <div class="card-header">
+          <h2><i class="fas fa-box"></i> 货品管理</h2>
+          <button class="btn btn-primary" @click="openAddProductModal">
+            <i class="fas fa-plus"></i> 新增货品
+          </button>
+        </div>
+        <div class="search-bar">
+          <input v-model="productSearch" placeholder="🔍 搜索货品...">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>名称</th><th>规格</th><th>单位</th><th>分类</th><th style="text-align:center">操作</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="p in filteredProducts" :key="p.id">
+                <td><strong>{{ p.name }}</strong></td>
+                <td style="color:#888;font-size:13px">{{ p.spec }}</td>
+                <td>{{ p.unit }}</td>
+                <td><span class="tag">{{ p.category }}</span></td>
+                <td style="text-align:center">
+                  <button class="btn btn-danger btn-sm" @click="deleteProduct(p.id)"><i class="fas fa-trash"></i></button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 供应商管理 ===== -->
+    <div v-show="tab === 'suppliers'">
+      <div class="card">
+        <div class="card-header">
+          <h2><i class="fas fa-truck"></i> 供应商管理</h2>
+          <button class="btn btn-primary" @click="openAddSupplierModal">
+            <i class="fas fa-plus"></i> 新增供应商
+          </button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>名称</th><th>联系人</th><th>电话</th><th>地址</th><th style="text-align:center">操作</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="s in suppliers" :key="s.id">
+                <td><strong>{{ s.name }}</strong></td>
+                <td>{{ s.contact }}</td>
+                <td>{{ s.phone }}</td>
+                <td style="color:#888;font-size:13px">{{ s.address }}</td>
+                <td style="text-align:center">
+                  <button class="btn btn-danger btn-sm" @click="deleteSupplier(s.id)"><i class="fas fa-trash"></i></button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2><i class="fas fa-list"></i> 全部报价明细</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>货品</th><th>供应商</th><th style="text-align:center">报价</th><th style="text-align:center">日期</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="(price, idx) in allPrices" :key="idx">
+                <td>{{ price.product_name }}</td>
+                <td>{{ price.supplier_name }}</td>
+                <td style="text-align:center;font-weight:600">¥{{ price.price.toFixed(2) }}</td>
+                <td style="text-align:center;color:#888;font-size:13px">{{ price.date ? price.date.slice(0,10) : '-' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 数据导入 ===== -->
+    <div v-show="tab === 'import'">
+      <div class="card">
+        <div class="card-header">
+          <h2><i class="fas fa-file-import"></i> 一键导入数据</h2>
+        </div>
+        <div style="padding: 20px 0; text-align: center;">
+          <div style="font-size: 48px; color: #1a73e8; margin-bottom: 16px;">
+            <i class="fas fa-file-excel"></i>
+          </div>
+          <p style="color: #666; margin-bottom: 20px; line-height: 1.8;">
+            <strong>支持导入 Excel 文件 (.xlsx)</strong><br>
+            文件中需包含以下 Sheet（工作表）：<br>
+            <span class="tag">货品</span> 
+            <span class="tag" style="background:#e6f4ea;color:#34a853">供应商</span> 
+            <span class="tag" style="background:#fef7e0;color:#e37400">报价</span> 
+            <span class="tag" style="background:#fce8e6;color:#ea4335">进货记录</span>
+          </p>
+          
+          <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+            <button class="btn btn-primary" @click="downloadTemplate" style="padding: 12px 28px; font-size: 16px;">
+              <i class="fas fa-download"></i> 下载导入模板
+            </button>
+            <label class="btn btn-success" style="padding: 12px 28px; font-size: 16px; cursor: pointer;">
+              <i class="fas fa-upload"></i> 选择文件上传
+              <input type="file" accept=".xlsx" style="display:none" @change="uploadFile">
+            </label>
+          </div>
+          
+          <div v-if="importLoading" style="margin-top: 20px; color: #1a73e8;">
+            <i class="fas fa-spinner fa-spin"></i> 正在导入数据，请稍候...
+          </div>
+        </div>
+      </div>
+
+      <div class="card" v-if="importResult">
+        <div class="card-header">
+          <h2><i class="fas fa-check-circle" style="color:#34a853"></i> 导入结果</h2>
+        </div>
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="num">{{ importResult.products }}</div>
+            <div class="label">新增货品</div>
+          </div>
+          <div class="stat-card">
+            <div class="num">{{ importResult.suppliers }}</div>
+            <div class="label">新增供应商</div>
+          </div>
+          <div class="stat-card">
+            <div class="num">{{ importResult.prices }}</div>
+            <div class="label">新增报价</div>
+          </div>
+          <div class="stat-card">
+            <div class="num">{{ importResult.purchases }}</div>
+            <div class="label">新增进货记录</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2><i class="fas fa-info-circle"></i> Excel 格式说明</h2>
+        </div>
+        <p style="color:#666;margin-bottom:16px;">Excel 文件需要包含以下 4 个工作表（Sheet），列名必须完全一致：</p>
+        
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+          <div style="border:1px solid #eee;border-radius:8px;padding:16px;">
+            <h4 style="margin-bottom:8px;color:#1a73e8"><i class="fas fa-box"></i> Sheet: 货品</h4>
+            <table style="font-size:13px;">
+              <tr><th style="background:#e8f0fe">列名</th><th style="background:#e8f0fe">说明</th><th style="background:#e8f0fe">必填</th></tr>
+              <tr><td>货品名称</td><td>货品名称</td><td>✅</td></tr>
+              <tr><td>规格</td><td>如：箱装24包</td><td>可选</td></tr>
+              <tr><td>单位</td><td>如：箱、瓶、包</td><td>可选</td></tr>
+              <tr><td>分类</td><td>如：零食、饮料</td><td>可选</td></tr>
+            </table>
+          </div>
+          <div style="border:1px solid #eee;border-radius:8px;padding:16px;">
+            <h4 style="margin-bottom:8px;color:#34a853"><i class="fas fa-truck"></i> Sheet: 供应商</h4>
+            <table style="font-size:13px;">
+              <tr><th style="background:#e6f4ea">列名</th><th style="background:#e6f4ea">说明</th><th style="background:#e6f4ea">必填</th></tr>
+              <tr><td>供应商名称</td><td>供应商名称</td><td>✅</td></tr>
+              <tr><td>联系人</td><td>联系人姓名</td><td>可选</td></tr>
+              <tr><td>电话</td><td>联系电话</td><td>可选</td></tr>
+              <tr><td>地址</td><td>地址</td><td>可选</td></tr>
+            </table>
+          </div>
+          <div style="border:1px solid #eee;border-radius:8px;padding:16px;">
+            <h4 style="margin-bottom:8px;color:#e37400"><i class="fas fa-tag"></i> Sheet: 报价</h4>
+            <table style="font-size:13px;">
+              <tr><th style="background:#fef7e0">列名</th><th style="background:#fef7e0">说明</th><th style="background:#fef7e0">必填</th></tr>
+              <tr><td>货品名称</td><td>需已在"货品"表存在</td><td>✅</td></tr>
+              <tr><td>供应商名称</td><td>需已在"供应商"表存在</td><td>✅</td></tr>
+              <tr><td>报价(元)</td><td>数字</td><td>✅</td></tr>
+            </table>
+          </div>
+          <div style="border:1px solid #eee;border-radius:8px;padding:16px;">
+            <h4 style="margin-bottom:8px;color:#ea4335"><i class="fas fa-cart-plus"></i> Sheet: 进货记录</h4>
+            <table style="font-size:13px;">
+              <tr><th style="background:#fce8e6">列名</th><th style="background:#fce8e6">说明</th><th style="background:#fce8e6">必填</th></tr>
+              <tr><td>货品名称</td><td>需已在"货品"表存在</td><td>✅</td></tr>
+              <tr><td>进货价(元)</td><td>数字</td><td>✅</td></tr>
+              <tr><td>数量</td><td>数字</td><td>✅</td></tr>
+              <tr><td>供应商名称</td><td>可选</td><td>可选</td></tr>
+              <tr><td>进货日期</td><td>如：2026-05-20</td><td>可选</td></tr>
+              <tr><td>备注</td><td>备注信息</td><td>可选</td></tr>
+            </table>
+          </div>
+        </div>
+        <div style="margin-top:16px;padding:12px;background:#f5f7fa;border-radius:6px;font-size:13px;color:#888;">
+          <i class="fas fa-lightbulb" style="color:#fbbc04"></i> 
+          <strong>建议导入顺序：</strong>先导入"货品"和"供应商"→ 再导入"报价"→ 最后导入"进货记录"<br>
+          <i class="fas fa-lightbulb" style="color:#fbbc04"></i> 
+          如果不需要导入某类数据，可以省略对应的Sheet
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 模态框: 添加报价 ===== -->
+  <div class="modal-overlay" v-if="showAddPriceModal" @click.self="showAddPriceModal = false">
+    <div class="modal">
+      <h3><i class="fas fa-tag"></i> 添加报价</h3>
+      <div class="form-group">
+        <label>货品</label>
+        <select v-model="priceForm.product_id">
+          <option value="">请选择货品</option>
+          <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>供应商</label>
+        <select v-model="priceForm.supplier_id">
+          <option value="">请选择供应商</option>
+          <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>报价（元）</label>
+        <input v-model.number="priceForm.price" type="number" step="0.01" placeholder="请输入报价">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" @click="showAddPriceModal = false">取消</button>
+        <button class="btn btn-primary" @click="submitPrice">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 模态框: 新增进货 ===== -->
+  <div class="modal-overlay" v-if="showAddPurchaseModal" @click.self="showAddPurchaseModal = false">
+    <div class="modal">
+      <h3><i class="fas fa-cart-plus"></i> 新增进货</h3>
+      <div class="form-group">
+        <label>货品</label>
+        <select v-model="purchaseForm.product_id">
+          <option value="">请选择货品</option>
+          <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>进货价（元）</label>
+        <input v-model.number="purchaseForm.purchase_price" type="number" step="0.01" placeholder="请输入进货价">
+      </div>
+      <div class="form-group">
+        <label>数量</label>
+        <input v-model.number="purchaseForm.quantity" type="number" step="1" placeholder="请输入数量">
+      </div>
+      <div class="form-group">
+        <label>供应商</label>
+        <select v-model="purchaseForm.supplier_id">
+          <option value="">请选择供应商（可选）</option>
+          <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>备注</label>
+        <input v-model="purchaseForm.note" placeholder="可选备注">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" @click="showAddPurchaseModal = false">取消</button>
+        <button class="btn btn-success" @click="submitPurchase">确认进货</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 模态框: 新增货品 ===== -->
+  <div class="modal-overlay" v-if="showAddProductModal" @click.self="showAddProductModal = false">
+    <div class="modal">
+      <h3><i class="fas fa-plus-circle"></i> 新增货品</h3>
+      <div class="form-group">
+        <label>货品名称 *</label>
+        <input v-model="productForm.name" placeholder="请输入货品名称">
+      </div>
+      <div class="form-group">
+        <label>规格</label>
+        <input v-model="productForm.spec" placeholder="如：箱装24包">
+      </div>
+      <div class="form-group">
+        <label>单位</label>
+        <input v-model="productForm.unit" placeholder="如：箱、瓶、包">
+      </div>
+      <div class="form-group">
+        <label>分类</label>
+        <select v-model="productForm.category">
+          <option value="零食">零食</option>
+          <option value="饮料">饮料</option>
+          <option value="方便食品">方便食品</option>
+          <option value="粮油">粮油</option>
+          <option value="调料">调料</option>
+          <option value="日用品">日用品</option>
+          <option value="其他">其他</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" @click="showAddProductModal = false">取消</button>
+        <button class="btn btn-primary" @click="submitProduct">添加</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 模态框: 新增供应商 ===== -->
+  <div class="modal-overlay" v-if="showAddSupplierModal" @click.self="showAddSupplierModal = false">
+    <div class="modal">
+      <h3><i class="fas fa-plus-circle"></i> 新增供应商</h3>
+      <div class="form-group">
+        <label>供应商名称 *</label>
+        <input v-model="supplierForm.name" placeholder="请输入供应商名称">
+      </div>
+      <div class="form-group">
+        <label>联系人</label>
+        <input v-model="supplierForm.contact" placeholder="联系人姓名">
+      </div>
+      <div class="form-group">
+        <label>电话</label>
+        <input v-model="supplierForm.phone" placeholder="联系电话">
+      </div>
+      <div class="form-group">
+        <label>地址</label>
+        <input v-model="supplierForm.address" placeholder="地址">
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" @click="showAddSupplierModal = false">取消</button>
+        <button class="btn btn-primary" @click="submitSupplier">添加</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = {
+  base: '/api',
+  async get(url) { const r = await axios.get(this.base + url); return r.data; },
+  async post(url, data) { const r = await axios.post(this.base + url, data); return r.data; },
+  async put(url, data) { const r = await axios.put(this.base + url, data); return r.data; },
+  async del(url) { const r = await axios.delete(this.base + url); return r.data; }
+};
+
+new Vue({
+  el: '#app',
+  data: {
+    tab: 'comparison',
+    now: new Date(),
+
+    products: [],
+    suppliers: [],
+    comparisonData: [],
+    shelfData: [],
+    allPrices: [],
+    
+    comparisonSearch: '',
+    comparisonCategory: '',
+    shelfSearch: '',
+    shelfCategory: '',
+    productSearch: '',
+    scrollToId: null,
+
+    toast: { show: false, message: '', type: 'success' },
+
+    showAddPriceModal: false,
+    priceForm: { product_id: '', supplier_id: '', price: 0 },
+
+    showAddPurchaseModal: false,
+    purchaseForm: { product_id: '', purchase_price: 0, quantity: 1, supplier_id: '', note: '' },
+
+    showAddProductModal: false,
+    productForm: { name: '', spec: '', unit: '个', category: '其他' },
+
+    showAddSupplierModal: false,
+    supplierForm: { name: '', contact: '', phone: '', address: '' },
+
+    importLoading: false,
+    importResult: null,
+  },
+
+  computed: {
+    categories() {
+      const set = new Set(this.products.map(p => p.category));
+      return [...set].sort();
+    },
+    filteredComparison() {
+      return this.comparisonData.filter(item => {
+        const matchName = !this.comparisonSearch || item.product.name.includes(this.comparisonSearch);
+        const matchCat = !this.comparisonCategory || item.product.category === this.comparisonCategory;
+        return matchName && matchCat;
+      });
+    },
+    filteredShelf() {
+      return this.shelfData.filter(item => {
+        const matchName = !this.shelfSearch || item.name.includes(this.shelfSearch);
+        const matchCat = !this.shelfCategory || item.category === this.shelfCategory;
+        return matchName && matchCat;
+      });
+    },
+    filteredProducts() {
+      return this.products.filter(p => !this.productSearch || p.name.includes(this.productSearch));
+    },
+    bestPriceCount() {
+      return this.comparisonData.filter(item => item.bestPrice !== null).length;
+    },
+    totalStock() {
+      return this.shelfData.reduce((sum, item) => sum + (item.stock || 0), 0);
+    },
+    avgPrice() {
+      const items = this.shelfData.filter(i => i.purchase_price);
+      if (items.length === 0) return '0.00';
+      const avg = items.reduce((sum, i) => sum + i.purchase_price, 0) / items.length;
+      return avg.toFixed(2);
+    },
+  },
+
+  filters: {
+    dateFormat(date) {
+      const d = date || new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+  },
+
+  methods: {
+    async loadAll() {
+      try {
+        const [products, suppliers, comparison, shelf] = await Promise.all([
+          API.get('/products'),
+          API.get('/suppliers'),
+          API.get('/prices/comparison'),
+          API.get('/purchases/shelf'),
+        ]);
+        this.products = products;
+        this.suppliers = suppliers;
+        this.comparisonData = comparison.products || [];
+        this.shelfData = shelf;
+        this._suppliers = comparison.suppliers || suppliers;
+        this.loadAllPrices();
+      } catch (e) {
+        console.error('加载数据失败', e);
+        this.showToast('数据加载失败', 'error');
+      }
+    },
+
+    async loadAllPrices() {
+      try {
+        const allPrices = [];
+        for (const p of this.products) {
+          const prices = await API.get(`/prices/product/${p.id}`);
+          prices.forEach(pr => {
+            allPrices.push({
+              product_name: p.name,
+              supplier_name: pr.supplier_name,
+              price: pr.price,
+              date: pr.date
+            });
+          });
+        }
+        this.allPrices = allPrices;
+      } catch (e) {
+        console.error('加载报价失败', e);
+      }
+    },
+
+    switchTab(tab) { this.tab = tab; },
+    searchComparison() {},
+    searchShelf() {},
+
+    viewProductComparison(productId) {
+      this.tab = 'comparison';
+      this.comparisonSearch = '';
+      this.comparisonCategory = '';
+      const item = this.comparisonData.find(i => i.product.id === productId);
+      if (item) this.comparisonSearch = item.product.name;
+    },
+
+    quickPurchase(product) {
+      this.purchaseForm = { product_id: product.id, purchase_price: product.bestPrice || 0, quantity: 1, supplier_id: '', note: '' };
+      this.showAddPurchaseModal = true;
+    },
+
+    showToast(msg, type = 'success') {
+      this.toast = { show: true, message: msg, type };
+      setTimeout(() => { this.toast.show = false; }, 3000);
+    },
+
+    openAddPriceModal() {
+      this.priceForm = { product_id: '', supplier_id: '', price: 0 };
+      this.showAddPriceModal = true;
+    },
+    async submitPrice() {
+      const { product_id, supplier_id, price } = this.priceForm;
+      if (!product_id || !supplier_id || !price) { this.showToast('请完整填写信息', 'error'); return; }
+      try {
+        await API.post('/prices', { product_id, supplier_id, price });
+        this.showToast('报价已保存');
+        this.showAddPriceModal = false;
+        this.loadAll();
+      } catch (e) { this.showToast('保存失败', 'error'); }
+    },
+
+    openAddPurchaseModal() {
+      this.purchaseForm = { product_id: '', purchase_price: 0, quantity: 1, supplier_id: '', note: '' };
+      this.showAddPurchaseModal = true;
+    },
+    async submitPurchase() {
+      const { product_id, purchase_price, quantity, supplier_id, note } = this.purchaseForm;
+      if (!product_id || !purchase_price || !quantity) { this.showToast('请完整填写信息', 'error'); return; }
+      try {
+        await API.post('/purchases', { product_id, purchase_price, quantity, supplier_id: supplier_id || undefined, note });
+        this.showToast('进货记录已添加');
+        this.showAddPurchaseModal = false;
+        this.loadAll();
+      } catch (e) { this.showToast('添加失败', 'error'); }
+    },
+
+    openAddProductModal() {
+      this.productForm = { name: '', spec: '', unit: '个', category: '其他' };
+      this.showAddProductModal = true;
+    },
+    async submitProduct() {
+      if (!this.productForm.name) { this.showToast('请填写货品名称', 'error'); return; }
+      try {
+        await API.post('/products', this.productForm);
+        this.showToast('货品已添加');
+        this.showAddProductModal = false;
+        this.loadAll();
+      } catch (e) { this.showToast('添加失败', 'error'); }
+    },
+    async deleteProduct(id) {
+      if (!confirm('确定删除该货品吗？')) return;
+      try {
+        await API.del(`/products/${id}`);
+        this.showToast('货品已删除');
+        this.loadAll();
+      } catch (e) { this.showToast('删除失败', 'error'); }
+    },
+
+    downloadTemplate() {
+      window.open('/api/import/template', '_blank');
+    },
+    async uploadFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      this.importLoading = true;
+      this.importResult = null;
+      const formData = new FormData();
+      formData.append('file', file);
+      try {
+        const res = await axios.post('/api/import/upload', formData);
+        this.importResult = res.data.result;
+        this.showToast(res.data.message);
+        this.loadAll();
+      } catch (e) {
+        this.showToast('导入失败: ' + (e.response?.data?.error || e.message), 'error');
+      } finally {
+        this.importLoading = false;
+        e.target.value = '';
+      }
+    },
+
+    openAddSupplierModal() {
+      this.supplierForm = { name: '', contact: '', phone: '', address: '' };
+      this.showAddSupplierModal = true;
+    },
+    async submitSupplier() {
+      if (!this.supplierForm.name) { this.showToast('请填写供应商名称', 'error'); return; }
+      try {
+        await API.post('/suppliers', this.supplierForm);
+        this.showToast('供应商已添加');
+        this.showAddSupplierModal = false;
+        this.loadAll();
+      } catch (e) { this.showToast('添加失败', 'error'); }
+    },
+    async deleteSupplier(id) {
+      if (!confirm('确定删除该供应商吗？')) return;
+      try {
+        await API.del(`/suppliers/${id}`);
+        this.showToast('供应商已删除');
+        this.loadAll();
+      } catch (e) { this.showToast('删除失败', 'error'); }
+    },
+  },
+
+  mounted() {
+    this.loadAll();
+    setInterval(() => { this.now = new Date(); }, 60000);
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# 数据库文件（每台电脑独立）
+*.db
+
+# 上传的临时文件
+uploads/
+
+# Node.js
+node_modules/
+package-lock.json
+
+# 系统日志
+*.log
+
+# 快捷方式
+*.lnk
+
+# Windows 垃圾文件
+Thumbs.db
+Desktop.ini
